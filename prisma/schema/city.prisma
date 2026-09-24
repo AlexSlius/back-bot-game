@@ -10,6 +10,10 @@ model City {
     statusId Int    @default(1)
     status   Status @relation(fields: [statusId], references: [id])
 
+    // limit of players in a team (null -> default 4-10 in the bot)
+    playersMin Int?
+    playersMax Int?
+
     users     User[]     @relation("UserRoles")
     teams     Team[]
     games     Game[]

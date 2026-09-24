@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
 
@@ -9,10 +9,20 @@ import { UpdateCityDto } from './dto/update-city.dto';
 export class CityService {
   constructor(private readonly prisma: PrismaService) { }
 
+  private checkPlayersLimit(playersMin?: number | null, playersMax?: number | null) {
+    if (playersMin != null && playersMax != null && playersMin > playersMax) {
+      throw new BadRequestException(['Мінімальна кількість гравців не може бути більшою за максимальну!']);
+    }
+  }
+
   async create(createCityDto: CreateCityDto) {
+    this.checkPlayersLimit(createCityDto.playersMin, createCityDto.playersMax);
+
     const res = await this.prisma.city.create({
       data: {
         name: createCityDto.name,
+        playersMin: createCityDto.playersMin ?? null,
+        playersMax: createCityDto.playersMax ?? null,
         tineZone: {
           connect: { id: createCityDto.timeZoneId, }
         },
@@ -86,12 +96,23 @@ export class CityService {
   }
 
   async update(id: number, updateCityDto: UpdateCityDto) {
+    if (updateCityDto.playersMin !== undefined || updateCityDto.playersMax !== undefined) {
+      const current = await this.prisma.city.findUnique({ where: { id } });
+
+      this.checkPlayersLimit(
+        updateCityDto.playersMin !== undefined ? updateCityDto.playersMin : current?.playersMin,
+        updateCityDto.playersMax !== undefined ? updateCityDto.playersMax : current?.playersMax,
+      );
+    }
+
     const res = await this.prisma.city.update({
       where: {
         id,
       },
       data: {
         name: updateCityDto.name,
+        playersMin: updateCityDto.playersMin,
+        playersMax: updateCityDto.playersMax,
         tineZone: updateCityDto.timeZoneId ? {
           connect: { id: updateCityDto.timeZoneId }
         } : undefined,
