@@ -54,8 +54,13 @@ export class QuestionService {
       }
     });
 
+    // the question is already saved — a failed email notice must not turn it into an error for the bot
     for (const user of resUsers) {
-      await this.sendEmail.sendBotQuestionNotice(user.email, name, question);
+      try {
+        await this.sendEmail.sendBotQuestionNotice(user.email, name, question);
+      } catch (error) {
+        console.error(`Failed to send question notice to user #${user.id}`, error?.message);
+      }
     }
 
     return {

@@ -203,8 +203,9 @@ export class QuestionService {
       question,
       answer,
       statusId,
-      isAnswer = false
     } = updateQuestionDto;
+
+    const current = await this.prisma.question.findUnique({ where: { id } });
 
     const data: any = {
       ...(chatId !== undefined && { chatId }),
@@ -237,14 +238,20 @@ export class QuestionService {
       message = 'Не вдалось оновити';
     }
 
-    if (isAnswer) {
-      if (!!res?.id && !!res?.messageId) {
-        const { data } = await firstValueFrom(
+    // send the answer to the chat only when its text has actually changed,
+    // so re-saving the question doesn't spam the user
+    const newAnswer = answer?.trim() ?? '';
+    const isAnswerChanged = !!newAnswer && newAnswer !== (current?.answer ?? '').trim();
+
+    // questions created manually in CRM have no messageId (chatId '-') — nothing to reply to
+    if (isAnswerChanged && !!res?.id && !!res?.messageId) {
+      try {
+        await firstValueFrom(
           this.http.post(
             `${process.env.API_DOMAIN_BOT}/send-message`,
             {
               chatId: res.chatId,
-              text: answer,
+              text: newAnswer,
               replyToMessageId: res.messageId
             },
             {
@@ -254,8 +261,9 @@ export class QuestionService {
             }
           )
         );
-      } else {
-        message = 'Не вдалось відправити повідомлення в чат'
+      } catch (error) {
+        console.error('Failed to send answer to chat', error?.message);
+        message = 'Відповідь збережено, але не вдалось відправити повідомлення в чат';
       }
     }
 
